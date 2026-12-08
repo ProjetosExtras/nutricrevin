@@ -9,7 +9,7 @@ import Modal from '../components/Modal'
 export default function Dashboard() {
   const formatDatePt = (value) => {
     if (!value) return '-'
-    const d = new Date(value)
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
     if (isNaN(d.getTime())) return '-'
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
   }
@@ -123,7 +123,27 @@ export default function Dashboard() {
         cadastradosHoje = 0
       }
 
-      setStats(prev => ({ ...prev, produtos: produtosCount, vencidos: vencidosCount, lotesA30, cadastradosHoje }))
+      // Soma das etiquetas geradas hoje (qtd_etiquetas de cada registro)
+      let etiquetasHoje = null
+      try {
+        const start = new Date()
+        start.setHours(0, 0, 0, 0)
+        const end = new Date(start)
+        end.setDate(end.getDate() + 1)
+        const resE = await supabase
+          .from('etiquetas')
+          .select('qtd_etiquetas')
+          .gte('created_at', start.toISOString())
+          .lt('created_at', end.toISOString())
+          .limit(5000)
+        if (!resE.error) {
+          etiquetasHoje = (resE.data || []).reduce((acc, r) => acc + (Number(r.qtd_etiquetas) || 0), 0)
+        }
+      } catch {
+        etiquetasHoje = null
+      }
+
+      setStats(prev => ({ ...prev, produtos: produtosCount, vencidos: vencidosCount, lotesA30, cadastradosHoje, etiquetasHoje }))
     }
 
     fetchStats()
@@ -221,7 +241,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-icon bg-green">🏷️</div>
           <div className="stat-info">
-            <h3>--</h3>
+            <h3>{stats.etiquetasHoje ?? '--'}</h3>
             <p>Etiquetas Hoje</p>
           </div>
         </div>

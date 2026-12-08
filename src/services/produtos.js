@@ -1,9 +1,21 @@
 import { supabase } from '../lib/supabaseClient'
 
-export async function listarProdutos({ search = '', categoria = '', limit = 50, page = null, offset = null, withCount = false } = {}) {
+export async function listarProdutos({ search = '', categoria = '', limit = 50, page = null, offset = null, withCount = false, dataFiltro = '', campoData = 'validade' } = {}) {
   const query = withCount ? supabase.from('produtos').select('*', { count: 'exact' }) : supabase.from('produtos').select('*')
   if (search) {
     query.or(`nome.ilike.%${search}%,marca.ilike.%${search}%,lote.ilike.%${search}%`)
+  }
+  if (dataFiltro) {
+    if (campoData === 'manipulacao') {
+      query.eq('data_manipulacao', dataFiltro)
+    } else if (campoData === 'cadastro') {
+      const start = new Date(`${dataFiltro}T00:00:00`)
+      const end = new Date(start)
+      end.setDate(end.getDate() + 1)
+      query.gte('criado_em', start.toISOString()).lt('criado_em', end.toISOString())
+    } else {
+      query.or(`validade_final.eq.${dataFiltro},and(validade_final.is.null,validade_original.eq.${dataFiltro})`)
+    }
   }
   if (categoria) {
     query.eq('categoria', categoria)

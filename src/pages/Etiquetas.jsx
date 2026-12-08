@@ -10,6 +10,8 @@ export default function Etiquetas() {
   const preselectRef = useRef(null)
   const storageKey = 'nutricrevin_etiquetas_pdf_last_download'
   const [busca, setBusca] = useState('')
+  const [filtroData, setFiltroData] = useState('')
+  const [campoData, setCampoData] = useState('validade')
   const [carregando, setCarregando] = useState(false)
   const [produtos, setProdutos] = useState([])
   const [selecionados, setSelecionados] = useState([])
@@ -23,10 +25,11 @@ export default function Etiquetas() {
 
   const carregar = useCallback(async () => {
     setCarregando(true)
-    const { data } = await listarProdutos({ search: busca, limit: 100 })
+    const { data } = await listarProdutos({ search: busca, dataFiltro: filtroData, campoData, limit: 100 })
     setProdutos(data || [])
+    setSelectedProductIds(new Set())
     setCarregando(false)
-  }, [busca])
+  }, [busca, filtroData, campoData])
 
   useEffect(() => {
     try {
@@ -55,7 +58,8 @@ export default function Etiquetas() {
 
   function formatDate(value) {
     if (!value) return '-'
-    const d = new Date(value)
+    // Datas "AAAA-MM-DD" são interpretadas como UTC pelo JS; força horário local para não voltar 1 dia
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
     if (isNaN(d.getTime())) return '-'
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
   }
@@ -372,6 +376,30 @@ export default function Etiquetas() {
             placeholder="Buscar produtos por nome, marca ou lote"
             style={{ maxWidth: 380 }}
           />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <select
+              value={campoData}
+              onChange={(e) => setCampoData(e.target.value)}
+              aria-label="Tipo de data"
+              style={{ width: 'auto' }}
+            >
+              <option value="validade">Validade</option>
+              <option value="manipulacao">Manipulação</option>
+              <option value="cadastro">Cadastro</option>
+            </select>
+            <input
+              type="date"
+              value={filtroData}
+              onChange={(e) => setFiltroData(e.target.value)}
+              aria-label="Filtrar por data"
+              style={{ width: 'auto' }}
+            />
+            {filtroData ? (
+              <button type="button" className="btn btn-secondary" onClick={() => setFiltroData('')}>
+                Limpar
+              </button>
+            ) : null}
+          </div>
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
             <label style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Colunas</label>
             <select value={colunas} onChange={(e) => setColunas(Number(e.target.value))}>
